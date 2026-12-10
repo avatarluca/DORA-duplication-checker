@@ -122,12 +122,18 @@ def load_cached_data(cache_path: Path) -> dict[str, list[dict[str, Any]]]:
     return cached_data
 
 
+def cache_path_for(institute: str, year_range: str) -> Path:
+    if year_range:
+        return Path(f"cache_{institute}_{year_range}.json")
+    return Path(f"cache_{institute}.json")
+
+
 def get_cache_status(
     institute: str, year_range: str, solr_url: str, *, fuzzy: bool
 ) -> dict[str, int]:
     docs = fetch_institute_pids(institute, year_range, solr_url, raise_errors=True)
     pids = {str(doc["PID"]) for doc in docs if doc.get("PID")}
-    cached_data = load_cached_data(Path(f"cache_{institute}.json"))
+    cached_data = load_cached_data(cache_path_for(institute, year_range))
     cached_pids = pids.intersection(cached_data)
     empty_cached = sum(not cached_data[pid] for pid in cached_pids)
     all_refs = [
@@ -232,7 +238,7 @@ def analyze_institute(
         logger.warning("Solr returned no records for %s", institute)
         return {"institute": institute, "all_refs_count": 0, "duplicates": []}
 
-    cache_path = Path(f"cache_{institute}.json")
+    cache_path = cache_path_for(institute, year_range)
     cached_data: dict[str, list[dict[str, Any]]] = {}
 
     if not force:

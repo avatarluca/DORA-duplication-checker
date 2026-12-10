@@ -296,7 +296,10 @@ def print_status(
             logger.exception("Could not get cache status for %s", institute)
             print(f"[!] Could not get status for {institute}: {exc}", file=sys.stderr)
 
-    print("\nCache status (current Solr records):")
+    print(
+        "\nCache status (current Solr records; year filter: "
+        f"{year_range or 'all years'}):"
+    )
     for institute, status in rows:
         percent = 100 * status["cached"] / status["total"] if status["total"] else 100.0
         exact_cross = status["exact_cross_pid"]
@@ -461,6 +464,9 @@ def main() -> int:
         description="Multi-institute PDF duplicate checker via DORA & Solr with caching and scheduling."
     )
     parser.add_argument("--config", default="config.toml", help="Path to config file")
+    year_filter = parser.add_mutually_exclusive_group()
+    year_filter.add_argument("--year", type=int, help="Fetch only publications from this year (for example 2026)")
+    year_filter.add_argument("--year-range", help="Fetch publications for a year or range (for example 2026 or 2020-2026)")
     parser.add_argument("--fuzzy", action="store_true", help="Enable text fuzzy matching (82%) for PDFs with similar sizes")
     parser.add_argument("--force", action="store_true", help="Ignore existing cache backups and rescan everything from scratch")
     parser.add_argument("--delay", type=float, default=5.0, help="Delay in seconds between individual PDF downloads (default: 5.0s)")
@@ -522,7 +528,21 @@ def main() -> int:
     else:
         institutes = [str(i) for i in inst_names]
 
-    year_range = str(inst_cfg.get("year_range", ""))
+    if args.year is not None:
+        year_range = str(args.year)
+    elif args.year_range is not None:
+        year_range = args.year_range.strip()
+    else:
+        year_range = str(inst_cfg.get("year_range", ""))
+    if year_range:
+        import re
+        if not re.fullmatch(r"\d{4}(?:-\d{4})?", year_range):
+            print("[!] --year/--year-range and institute.year_range must be 2026 or 2020-2026.", file=sys.stderr)
+            return 1
+        year_span = re.fullmatch(r"(\d{4})-(\d{4})", year_range)
+        if year_span and int(year_span.group(1)) > int(year_span.group(2)):
+            print("[!] The start year must not be later than the end year.", file=sys.stderr)
+            return 1
     solr_url = set_cfg.get("solr_url", SOLR_SELECT_URL)
     workers = int(set_cfg.get("workers", 2))
     args.output_json = set_cfg.get("output_json", "instituts_duplikate.json")

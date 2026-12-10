@@ -4,6 +4,7 @@ from src.config import SOLR_SELECT_URL, USER_AGENT, PDF_DSIDS, ADMIN_DORA_BASE
 from typing import Any
 
 import json
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -26,7 +27,19 @@ def fetch_institute_pids(
     clauses = [f"PID:{institute}\\:*"]
     
     if year_range:
-        clauses.append(f"mods_originInfo_encoding_w3cdtf_keyDate_yes_dateIssued_dt:[{year_range}-01-01T00:00:00Z TO {year_range}-12-31T23:59:59.999Z]")
+        year_range = year_range.strip()
+        exact_year = re.fullmatch(r"\d{4}", year_range)
+        year_span = re.fullmatch(r"(\d{4})-(\d{4})", year_range)
+        if exact_year:
+            start_year = end_year = year_range
+        elif year_span and int(year_span.group(1)) <= int(year_span.group(2)):
+            start_year, end_year = year_span.groups()
+        else:
+            raise ValueError("year_range must be a year (2026) or a range (2020-2026)")
+        clauses.append(
+            "mods_originInfo_encoding_w3cdtf_keyDate_yes_dateIssued_dt:"
+            f"[{start_year}-01-01T00:00:00Z TO {end_year}-12-31T23:59:59.999Z]"
+        )
 
     query = " AND ".join(clauses)
     fields = ["PID", "fgs_label_s"]

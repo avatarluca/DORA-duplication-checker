@@ -1,9 +1,9 @@
 # DORA DeDup
 
-## Commands
+## Command examples
 
 ```powershell
-python run.py --status
+python run.py --status # for checking cache
 ```
 ```powershell
 python run.py --fuzzy --delay 5 --max-hours 10
@@ -21,7 +21,18 @@ python run.py --install-task --fuzzy --delay 5 --max-hours 10
 python run.py --remove-task
 ```
 
+```powershell
+python run.py --year 2026
+python run.py --year-range 2020-2026
+```
+
+## TOML examples
+
 ```toml
+[institute]
+names = ["eawag", "empa", "wsl", "psi"]
+year_range = "2026"
+
 [[schedule.windows]]
 days = ["sat", "sun"]
 start = "08:00"
